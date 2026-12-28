@@ -1,4 +1,9 @@
-# 校园跑腿任务发布与接单系统
+# 校园跑腿任务发布与接单系统（Java EE 及高级开发课程设计）
+
+> 学生：肖霄 ｜ 学号：24110741083 ｜ 班级：24软工2班
+> 课程设计仓库：`javaee-cd-2026-24110741083-xiaoxiao`（由原选题仓库 `yujjxx/xiao` 迁移，保留全部提交历史）
+> 题目：校园跑腿任务发布与接单系统（抽题编号以老师《选题确认单》登记为准）
+> 基线：JavaEE 8 / Tomcat 9 / JSP / JDBC（严格按老师要求，不使用 Spring Boot 3 / Jakarta / Tomcat 10）
 
 一个符合 JavaEE 8 课程基线的 Web 应用，实现校园跑腿任务的发布、接单、结算与评价闭环。
 
@@ -27,15 +32,36 @@
 - 订单结算、评价提交与查看
 - 联系我们页面、FAQ
 
+## 课程设计必备文件索引
+
+| 必备项 | 路径 |
+| --- | --- |
+| README | `README.md`（本文档） |
+| 数据库脚本（.sql） | `db/campus.sql`（同 `sql/campus.sql`） |
+| AI_LOG | `AI_LOG.md`（AI 协作逐条留痕） |
+| 需求文档 | `docs/需求文档.md`、`docs/需求/需求规格说明书.md` |
+| 架构与数据库文档 | `docs/架构与数据库文档.md`、`docs/设计/架构设计说明书.md`、`docs/设计/数据库设计说明书.md`、`docs/设计/接口清单.md` |
+| 测试文档 | `docs/测试/测试用例与测试报告.md` |
+
 ## 目录结构
 
 ```
 pom.xml                       Maven WAR 构建配置
-sql/campus.sql                建库建表与演示数据
+db/campus.sql                 建库建表与演示数据（课程设计必备数据库脚本）
+sql/campus.sql                同上，保留原选题仓库路径
+docs/需求文档.md               需求文档索引
+docs/需求/需求规格说明书.md     系统边界、角色、用例、功能/非功能需求与验收标准
+docs/架构与数据库文档.md        架构与数据库文档总览
+docs/设计/架构设计说明书.md     分层图、部署图、ADR、非功能与安全自查
+docs/设计/数据库设计说明书.md   E-R、表结构、约束、索引与一致性
+docs/设计/接口清单.md           Servlet 路由、参数与返回契约
+docs/测试/测试用例与测试报告.md 用例、缺陷与回归记录
+AI_LOG.md                     AI 协作记录（时间/工具/目的/提示要点/采纳与修改）
+DEPLOY.md                     配对部署验证与运行说明
 src/main/java/com/campus/
     bean/                     实体类
     dao/                      JDBC 数据访问层
-    service/                  业务逻辑层
+    service/                  业务逻辑层（接单/支付事务、评分汇总）
     servlet/                  Controller 层（用户、任务、订单、评价、联系）
     util/                     DBManager、EncodingFilter
 src/main/resources/db.properties  数据库地址与账号（密码不入库）
@@ -46,6 +72,9 @@ src/main/webapp/
     WEB-INF/header.jspf       公共导航
     WEB-INF/web.xml           Servlet 4.0 部署描述文件
     css/style.css             风格样式
+实验报告/ 截图/ 代码包/         八个实验报告、运行截图与提交代码包
+docs/verification/            双向部署验证截图
+partner-game-config-admin/    搭档项目（非本人原创，见下方说明）
 ```
 
 ## 本地运行
@@ -53,13 +82,20 @@ src/main/webapp/
 1. **导入 IDEA**：以 Maven 项目方式打开本仓库，设置 JDK 11。
 2. **初始化数据库**：
    ```bash
-   mysql -u root -p < sql/campus.sql
+   mysql -u root -p < db/campus.sql
    ```
-3. **配置数据库密码
+3. **配置数据库密码**：`db.properties` 中密码留空，运行时设置环境变量 `DB_PASSWORD`，或在 IDEA 的 VM options 中加 `-Ddb.password=你的本机密码`（不要把密码写进仓库）。
 4. **配置 Tomcat 9**：添加 `Tomcat Local`，部署工件 `campus:war exploded`，Application context 填 `/campus`。
 5. **启动并访问**：`http://localhost:8080/campus/`
 
 演示账号：`zhangsan` / `lisi` / `wangwu`，密码均为 `123456`。
+
+## AI 工具使用声明
+
+按《Java EE及高级开发课程设计-设计方案》第七部分 AI 使用分级规范如实声明：
+- 使用 **WorkBuddy（AI 编程助手）** 辅助环境排错、JavaEE 8 工程骨架、报错解释、页面样式草案、文档骨架与措辞整理（L1/L2）。
+- 所有实质性协作（架构方案比选、需求拆解、数据库与接口设计草案、核心业务规则、重构方案）均已在 [`AI_LOG.md`](AI_LOG.md) 逐条记录时间、工具、目的、提示要点、产出摘要及采纳/修改情况，并说明未采纳的 AI 建议及原因。
+- 核心代码由本人逐项核对、实机运行与回归测试，可在视频答辩中说明调用链与设计取舍；未使用 AI 伪造运行结果、测试数据或提交时序，未整包提交 AI 代做项目。
 
 ## 配对部署验证
 
