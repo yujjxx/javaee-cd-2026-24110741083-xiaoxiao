@@ -24,11 +24,22 @@
 - **我的项目（本人原创）**：仓库根目录的 `pom.xml`、`src/`、`sql/`、`DEPLOY.md`、本文档等，技术栈为 JavaEE 8 / Tomcat 9 / JSP / JDBC。
 - **搭档的项目（非本人原创）**：`partner-game-config-admin/` 目录，来源 https://github.com/zyjsxh/game-config-admin ，Spring Boot 3 + Vue 3 前后端分离架构。仅用于配对部署验证，已按本机环境做端口与数据库密码适配；说明见 `partner-game-config-admin/README-搭档项目说明.md`。
 
+### 数据库脚本与连接配置对照（统一说明）
+
+本仓库包含两个独立项目的数据库脚本，**路径与连接配置互不混用**：
+
+| 项目 | 数据库脚本（.sql） | 数据库连接配置 | 库名 |
+| --- | --- | --- | --- |
+| **本人课程设计项目（JavaEE 8 / Tomcat 9 / JSP / JDBC）** | `db/campus.sql`（课程设计必备脚本，与 `sql/campus.sql` 内容一致） | `src/main/resources/db.properties`（`url` 指向 `campus`；密码不入库，由环境变量 `DB_PASSWORD` 或 IDEA VM options `-Ddb.password=...` 提供） | `campus` |
+| **搭档项目（Spring Boot 3 + Vue 3，仅配对部署验证，非本人原创）** | `partner-game-config-admin/backend/src/main/resources/db/schema.sql`、`data.sql`（另有 `upgrade-v2.sql`、`upgrade-v3.sql`） | `partner-game-config-admin/backend/src/main/resources/application.yml` | `game_config` |
+
+结论：本人项目的建库与运行**只需要 `db/campus.sql`**；`partner-game-config-admin/backend/src/main/resources/db/` 下的 `schema.sql` 与 `data.sql` 是搭档游戏配置后台自己的建表/初始化脚本，用于我本机部署搭档项目做配对验证，**不是本人项目的数据库连接配置，本人代码也不引用它们**。完整导入命令见 [docs/架构与数据库文档.md 第 4 节](docs/架构与数据库文档.md#42-完整-mysql-导入命令示例)。
+
 ## 功能
 
 - 用户注册、登录、个人中心（Session 会话）
 - 任务发布、任务大厅筛选、任务详情、接单
-- 任务状态流转：`OPEN → ACCEPTED → DELIVERED → SETTLED → RATED`
+- 任务状态流转：`PENDING → ACCEPTED → COMPLETED → (订单 PAID) → 已评价`；`PENDING → CANCELLED`（与 `db/campus.sql`、`docs/需求/需求规格说明书.md` 一致）
 - 订单结算、评价提交与查看
 - 联系我们页面、FAQ
 
@@ -80,10 +91,15 @@ partner-game-config-admin/    搭档项目（非本人原创，见下方说明�
 ## 本地运行
 
 1. **导入 IDEA**：以 Maven 项目方式打开本仓库，设置 JDK 11。
-2. **初始化数据库**：
+2. **初始化数据库**（脚本自带 `CREATE DATABASE` 与 `USE campus`，无需先手工建库）：
    ```bash
-   mysql -u root -p < db/campus.sql
+   mysql -u root -p --default-character-set=utf8mb4 < db/campus.sql
+   # Windows 绝对路径示例：
+   mysql -u root -p --default-character-set=utf8mb4 < "D:\WorkSpace\javaee-cd-2026-24110741083-xiaoxiao\db\campus.sql"
+   # 导入核验：
+   mysql -u root -p -e "USE campus; SHOW TABLES; SELECT COUNT(*) FROM user;"
    ```
+   交互式 `SOURCE` 导入方式、常见问题与两个项目脚本的关系见 [数据库脚本与连接配置对照](#数据库脚本与连接配置对照统一说明) 与 [docs/架构与数据库文档.md](docs/架构与数据库文档.md#4-建库与运行)。
 3. **配置数据库密码**：`db.properties` 中密码留空，运行时设置环境变量 `DB_PASSWORD`，或在 IDEA 的 VM options 中加 `-Ddb.password=你的本机密码`（不要把密码写进仓库）。
 4. **配置 Tomcat 9**：添加 `Tomcat Local`，部署工件 `campus:war exploded`，Application context 填 `/campus`。
 5. **启动并访问**：`http://localhost:8080/campus/`
