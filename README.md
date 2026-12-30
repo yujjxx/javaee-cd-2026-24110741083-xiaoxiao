@@ -104,7 +104,9 @@ partner-game-config-admin/    搭档项目（非本人原创，见下方说明�
 4. **配置 Tomcat 9**：添加 `Tomcat Local`，部署工件 `campus:war exploded`，Application context 填 `/campus`。
 5. **启动并访问**：`http://localhost:8080/campus/`
 
-演示账号：`zhangsan` / `lisi` / `wangwu`，密码均为 `123456`。
+演示账号：`zhangsan` / `lisi` / `wangwu` / `zhaoliu` / `sunqi` / `zhouba`，密码均为 `123456`（`admin` 同为 `123456`）。
+- 验收主路径：`zhangsan` 发布 → `lisi` 接单/完成 → `zhangsan` 支付 → 评价。
+- 演示数据分布：7 个用户、10 条任务（`PENDING` 4 条、`ACCEPTED` 3 条、`COMPLETED` 3 条）、6 条结算订单、2 条评价，可在任务大厅按三种状态筛选演示完整流程。
 
 ## AI 工具使用声明
 

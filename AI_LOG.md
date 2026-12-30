@@ -116,6 +116,18 @@
 | 采纳与修改 | 采纳文档补齐与规范提交格式；本人核对 `partner-game-config-admin/backend/src/main/resources/db/schema.sql` 建的是 `game_config` 库、`db/campus.sql` 建 `campus` 库，确认二者属不同项目后，在 README 与架构文档显式对照澄清，避免平台自动扫描再次误判；本轮按 `docs: ...` 格式拆分语义清晰的提交 |
 | 未采纳及原因 | 未采纳“把搭档项目 schema.sql/data.sql 当成主项目脚本合并或改写代码连接配置”的建议：搭档项目仅用于配对部署验证，合并会混淆原创边界并破坏 JavaEE 8 基线；未改写历史提交（避免强推覆盖既有提交时序），改用新增规范提交提升提交信息规范性 |
 
+## 第 10 条 · 第 2 版评语整改：同连接事务修复、演示数据与部署文档
+
+| 字段 | 内容 |
+| --- | --- |
+| 时间 | 2026-12-30 |
+| 工具 | WorkBuddy |
+| 目的 | 按第 2 版评语加强 Service 层事务原子性、完善 DEPLOY.md 数据库密码与 Tomcat 部署步骤、补充多状态演示数据与支付事务异常测试、打里程碑 tag |
+| 提示要点 | “检查 TaskService/OrderService 事务是否覆盖同一连接上的接单与支付 SQL，补充余额不足与并发支付用例，完善 DEPLOY.md，增加各状态任务样例，为核心功能打 tag” |
+| 产出摘要 | `TaskDao`/`OrderDao`/`UserDao`/`ReviewDao` 新增接收外部 `Connection` 的重载方法；`TaskService.accept/cancel`、`OrderService.pay`、`ReviewService.submit` 改为同连接事务，`pay()` 用 `SELECT ... FOR UPDATE` 锁订单行，接单/支付条件更新防并发；修复 `OrderDao.findBy` 未绑定参数的缺陷；`db/campus.sql` 与 `sql/campus.sql` 同步扩充至 7 用户/10 任务（PENDING 4、ACCEPTED 3、COMPLETED 3）/6 订单/2 评价；`DEPLOY.md` 补全密码配置三种方式与 IDEA/命令行 Tomcat 部署步骤；测试报告新增 TC-18~TC-24 与 BUG-06 |
+| 采纳与修改 | 采纳事务重构建议；本人核对后发现原代码虽写 `setAutoCommit(false)`，但 DAO 各自 `DBManager.getConnection()` 导致事务未覆盖实际 SQL，属实质缺陷，故先做同连接 DAO 重载再编译打包（`mvn -o -DskipTests package` 通过），并在本机 MySQL 8 上执行真实回归：接单原子性、重复接单、越权支付、余额不足、并发支付（1 成功 1 失败，余额仅扣一次）全部通过，验证后重新导入脚本恢复干净数据；为新用户与多状态订单手工核对余额等式与评分均值；按 `fix:`/`docs:`/`feat:` 格式拆分提交并为里程碑打 tag |
+| 未采纳及原因 | 评语中 `partner-game-config-admin/backend/src/main/java/com/campus/service/TaskService.java` 路径不存在（搭档项目实际包名为 `com.gameconfig`），属于平台自动拼接路径错误；实际修复对象为本人项目 `src/main/java/com/campus/service/TaskService.java` 与 `OrderService.java`。未采纳引入 Spring `@Transactional` 的建议：课程基线为原生 JavaEE 8 / JDBC，手工事务更贴合教学要求 |
+
 ---
 
 ## 合规声明
