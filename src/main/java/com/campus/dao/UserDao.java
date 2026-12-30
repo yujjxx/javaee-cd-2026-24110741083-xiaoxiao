@@ -50,42 +50,60 @@ public class UserDao {
     }
 
     public User findById(Integer id) {
-        String sql = "SELECT * FROM user WHERE id = ?";
-        try (Connection conn = DBManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return map(rs);
-            }
+        try (Connection conn = DBManager.getConnection()) {
+            return findById(conn, id);
         } catch (SQLException e) {
             e.printStackTrace();
         }
         return null;
     }
 
+    /** 在调用方提供的事务连接上查询，不负责开关连接 */
+    public User findById(Connection conn, Integer id) throws SQLException {
+        String sql = "SELECT * FROM user WHERE id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return map(rs);
+            }
+        }
+        return null;
+    }
+
     public int updateBalance(Integer id, BigDecimal delta) {
-        String sql = "UPDATE user SET balance = balance + ? WHERE id = ?";
-        try (Connection conn = DBManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setBigDecimal(1, delta);
-            ps.setInt(2, id);
-            return ps.executeUpdate();
+        try (Connection conn = DBManager.getConnection()) {
+            return updateBalance(conn, id, delta);
         } catch (SQLException e) {
             e.printStackTrace();
             return 0;
         }
     }
 
-    public int updateRating(Integer id, BigDecimal rating) {
-        String sql = "UPDATE user SET rating = ? WHERE id = ?";
-        try (Connection conn = DBManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setBigDecimal(1, rating);
+    /** 原子增减余额，delta 可为负数；在事务连接上执行 */
+    public int updateBalance(Connection conn, Integer id, BigDecimal delta) throws SQLException {
+        String sql = "UPDATE user SET balance = balance + ? WHERE id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setBigDecimal(1, delta);
             ps.setInt(2, id);
             return ps.executeUpdate();
+        }
+    }
+
+    public int updateRating(Integer id, BigDecimal rating) {
+        try (Connection conn = DBManager.getConnection()) {
+            return updateRating(conn, id, rating);
         } catch (SQLException e) {
             e.printStackTrace();
             return 0;
+        }
+    }
+
+    public int updateRating(Connection conn, Integer id, BigDecimal rating) throws SQLException {
+        String sql = "UPDATE user SET rating = ? WHERE id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setBigDecimal(1, rating);
+            ps.setInt(2, id);
+            return ps.executeUpdate();
         }
     }
 

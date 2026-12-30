@@ -34,17 +34,24 @@ public class TaskDao {
     }
 
     public Task findById(Integer id) {
+        try (Connection conn = DBManager.getConnection()) {
+            return findById(conn, id);
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    /** 在调用方提供的事务连接上查询，不负责开关连接 */
+    public Task findById(Connection conn, Integer id) throws SQLException {
         String sql = "SELECT t.*, u1.nickname AS publisher_name, u2.nickname AS taker_name " +
                 "FROM task t LEFT JOIN user u1 ON t.publisher_id = u1.id " +
                 "LEFT JOIN user u2 ON t.taker_id = u2.id WHERE t.id = ?";
-        try (Connection conn = DBManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return map(rs);
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
         }
         return null;
     }
@@ -112,40 +119,57 @@ public class TaskDao {
     }
 
     public int updateStatus(Integer id, String status, Integer takerId) {
-        String sql = "UPDATE task SET status = ?, taker_id = ?, accept_time = NOW() WHERE id = ?";
-        try (Connection conn = DBManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = DBManager.getConnection()) {
+            return updateStatus(conn, id, status, takerId);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return 0;
+        }
+    }
+
+    /** 条件更新：仅当任务仍为 PENDING 且 taker_id 为空时接单成功，防止并发重复接单 */
+    public int updateStatus(Connection conn, Integer id, String status, Integer takerId) throws SQLException {
+        String sql = "UPDATE task SET status = ?, taker_id = ?, accept_time = NOW() " +
+                "WHERE id = ? AND status = 'PENDING' AND taker_id IS NULL";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, status);
             ps.setObject(2, takerId);
             ps.setInt(3, id);
             return ps.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return 0;
         }
     }
 
     public int finishTask(Integer id) {
-        String sql = "UPDATE task SET status = 'COMPLETED', finish_time = NOW() WHERE id = ?";
-        try (Connection conn = DBManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, id);
-            return ps.executeUpdate();
+        try (Connection conn = DBManager.getConnection()) {
+            return finishTask(conn, id);
         } catch (SQLException e) {
             e.printStackTrace();
             return 0;
         }
     }
 
-    public int cancelTask(Integer id) {
-        String sql = "UPDATE task SET status = 'CANCELLED' WHERE id = ? AND status = 'PENDING'";
-        try (Connection conn = DBManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+    public int finishTask(Connection conn, Integer id) throws SQLException {
+        String sql = "UPDATE task SET status = 'COMPLETED', finish_time = NOW() WHERE id = ? AND status = 'ACCEPTED'";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             return ps.executeUpdate();
+        }
+    }
+
+    public int cancelTask(Integer id) {
+        try (Connection conn = DBManager.getConnection()) {
+            return cancelTask(conn, id);
         } catch (SQLException e) {
             e.printStackTrace();
             return 0;
+        }
+    }
+
+    public int cancelTask(Connection conn, Integer id) throws SQLException {
+        String sql = "UPDATE task SET status = 'CANCELLED' WHERE id = ? AND status = 'PENDING'";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            return ps.executeUpdate();
         }
     }
 

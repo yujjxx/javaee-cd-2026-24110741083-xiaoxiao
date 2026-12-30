@@ -2,13 +2,10 @@ package com.campus.service;
 
 import com.campus.bean.OrderInfo;
 import com.campus.bean.Task;
-import com.campus.bean.User;
 import com.campus.dao.OrderDao;
 import com.campus.dao.TaskDao;
-import com.campus.dao.UserDao;
 import com.campus.util.DBManager;
 
-import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
 
@@ -16,7 +13,6 @@ public class TaskService {
 
     private final TaskDao taskDao = new TaskDao();
     private final OrderDao orderDao = new OrderDao();
-    private final UserDao userDao = new UserDao();
 
     public Task publish(Task task) {
         if (task.getPublisherId() == null || task.getReward() == null) {
@@ -27,19 +23,23 @@ public class TaskService {
         return task;
     }
 
+    /**
+     * 接单事务：在同一条数据库连接上完成「校验任务 → 条件更新状态 → 生成结算订单」，
+     * 任一步失败立即回滚，保证任务状态与订单记录原子一致。
+     */
     public boolean accept(Integer taskId, Integer takerId) {
         Connection conn = null;
         try {
             conn = DBManager.getConnection();
             conn.setAutoCommit(false);
 
-            Task task = taskDao.findById(taskId);
+            Task task = taskDao.findById(conn, taskId);
             if (task == null) throw new IllegalStateException("任务不存在");
             if (!"PENDING".equals(task.getStatus())) throw new IllegalStateException("任务当前不可接单");
             if (task.getPublisherId().equals(takerId)) throw new IllegalStateException("不能接自己发布的任务");
 
-            int r = taskDao.updateStatus(taskId, "ACCEPTED", takerId);
-            if (r <= 0) throw new IllegalStateException("接单失败");
+            int updated = taskDao.updateStatus(conn, taskId, "ACCEPTED", takerId);
+            if (updated <= 0) throw new IllegalStateException("接单失败，任务可能已被接走");
 
             OrderInfo order = new OrderInfo();
             order.setTaskId(taskId);
@@ -47,32 +47,60 @@ public class TaskService {
             order.setTakerId(takerId);
             order.setAmount(task.getReward());
             order.setStatus("UNPAID");
-            orderDao.insert(order);
+            if (orderDao.insert(conn, order) <= 0) throw new IllegalStateException("生成结算订单失败");
 
             conn.commit();
             return true;
         } catch (Exception e) {
-            if (conn != null) {
-                try { conn.rollback(); } catch (SQLException ignored) {}
-            }
+            rollbackQuietly(conn);
             e.printStackTrace();
             return false;
         } finally {
-            if (conn != null) {
-                try { conn.setAutoCommit(true); conn.close(); } catch (SQLException ignored) {}
-            }
+            closeTransaction(conn);
         }
     }
 
+    /** 完成任务：仅 ACCEPTED 可流转至 COMPLETED，条件更新由 DAO 保证状态机约束 */
     public boolean finish(Integer taskId) {
         return taskDao.finishTask(taskId) > 0;
     }
 
+    /** 取消任务：仅 PENDING 且操作者为发布者可取消 */
     public boolean cancel(Integer taskId, Integer operatorId) {
-        Task task = taskDao.findById(taskId);
-        if (task == null) return false;
-        if (!task.getPublisherId().equals(operatorId)) return false;
-        return taskDao.cancelTask(taskId) > 0;
+        Connection conn = null;
+        try {
+            conn = DBManager.getConnection();
+            conn.setAutoCommit(false);
+
+            Task task = taskDao.findById(conn, taskId);
+            if (task == null || !task.getPublisherId().equals(operatorId)) {
+                throw new IllegalStateException("无权取消该任务");
+            }
+            if (taskDao.cancelTask(conn, taskId) <= 0) {
+                throw new IllegalStateException("任务已被接单，不能取消");
+            }
+
+            conn.commit();
+            return true;
+        } catch (Exception e) {
+            rollbackQuietly(conn);
+            e.printStackTrace();
+            return false;
+        } finally {
+            closeTransaction(conn);
+        }
+    }
+
+    static void rollbackQuietly(Connection conn) {
+        if (conn != null) {
+            try { conn.rollback(); } catch (SQLException ignored) {}
+        }
+    }
+
+    static void closeTransaction(Connection conn) {
+        if (conn != null) {
+            try { conn.setAutoCommit(true); } catch (SQLException ignored) {}
+            try { conn.close(); } catch (SQLException ignored) {}
+        }
     }
 }
-

@@ -10,9 +10,18 @@ import java.util.List;
 public class ReviewDao {
 
     public int insert(Review review) {
+        try (Connection conn = DBManager.getConnection()) {
+            return insert(conn, review);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return 0;
+        }
+    }
+
+    /** 在调用方提供的事务连接上插入评价，不负责开关连接 */
+    public int insert(Connection conn, Review review) throws SQLException {
         String sql = "INSERT INTO review(task_id,reviewer_id,reviewee_id,score,content) VALUES(?,?,?,?,?)";
-        try (Connection conn = DBManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, review.getTaskId());
             ps.setInt(2, review.getReviewerId());
             ps.setInt(3, review.getRevieweeId());
@@ -25,43 +34,52 @@ public class ReviewDao {
                 }
             }
             return rows;
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return 0;
         }
     }
 
     public Review findByTaskId(Integer taskId) {
-        String sql = "SELECT r.*, t.title AS task_title, u1.nickname AS reviewer_name, u2.nickname AS reviewee_name " +
-                "FROM review r LEFT JOIN task t ON r.task_id = t.id " +
-                "LEFT JOIN user u1 ON r.reviewer_id = u1.id " +
-                "LEFT JOIN user u2 ON r.reviewee_id = u2.id WHERE r.task_id = ?";
-        try (Connection conn = DBManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, taskId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return map(rs);
-            }
+        try (Connection conn = DBManager.getConnection()) {
+            return findByTaskId(conn, taskId);
         } catch (SQLException e) {
             e.printStackTrace();
         }
         return null;
     }
 
+    public Review findByTaskId(Connection conn, Integer taskId) throws SQLException {
+        String sql = "SELECT r.*, t.title AS task_title, u1.nickname AS reviewer_name, u2.nickname AS reviewee_name " +
+                "FROM review r LEFT JOIN task t ON r.task_id = t.id " +
+                "LEFT JOIN user u1 ON r.reviewer_id = u1.id " +
+                "LEFT JOIN user u2 ON r.reviewee_id = u2.id WHERE r.task_id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, taskId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return map(rs);
+            }
+        }
+        return null;
+    }
+
     public List<Review> findByReviewee(Integer revieweeId) {
+        try (Connection conn = DBManager.getConnection()) {
+            return findByReviewee(conn, revieweeId);
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return new ArrayList<>();
+    }
+
+    public List<Review> findByReviewee(Connection conn, Integer revieweeId) throws SQLException {
         String sql = "SELECT r.*, t.title AS task_title, u1.nickname AS reviewer_name, u2.nickname AS reviewee_name " +
                 "FROM review r LEFT JOIN task t ON r.task_id = t.id " +
                 "LEFT JOIN user u1 ON r.reviewer_id = u1.id " +
                 "LEFT JOIN user u2 ON r.reviewee_id = u2.id WHERE r.reviewee_id = ? ORDER BY r.create_time DESC";
         List<Review> list = new ArrayList<>();
-        try (Connection conn = DBManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, revieweeId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) list.add(map(rs));
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
         }
         return list;
     }
